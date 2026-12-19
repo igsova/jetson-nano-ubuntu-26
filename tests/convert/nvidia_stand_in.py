@@ -50,6 +50,7 @@ CUDA12_COMMON = [  # JetPack 6's common r36.4: enough for build-nano-cuda12-debs
     ('cuda-libraries-dev-12-6', '12.6.11-1', 'cuda-cudart-dev-12-6, libcublas-dev-12-6'),
     ('cuda-cudart-dev-12-6', '12.6.68-1', 'cuda-cudart-12-6'),
     ('libcublas-dev-12-6', '12.6.1.4-1', 'libcublas-12-6'),
+    ('cuda-nvml-dev-12-6', '12.6.68-1', ''),
     ('libcudnn9-dev-cuda-12', '9.3.0.75-1', 'libcudnn9-cuda-12'),
 ]
 COMPAT = ('cuda-compat-12-2', '12.2.34086590-1', '')

@@ -13,7 +13,8 @@ its index; a .deb in a --reuse folder is copied when it matches):
 - cuda-compat-12-2 from NVIDIA's CUDA repository for Jetson;
 - from JetPack 6's signed common r36.4 index, for the newest CUDA 12 there
   (12.6): the packages NVIDIA's cuda-libraries-12-6 (the runtime set),
-  cuda-compiler-12-6 and cuda-libraries-dev-12-6 depend on, and cuDNN 9
+  cuda-compiler-12-6, cuda-libraries-dev-12-6 and cuda-nvml-dev-12-6
+  (nvml.h and its stub library) depend on, and cuDNN 9
   (libcudnn9-cuda-12, libcudnn9-dev-cuda-12), with what those depend on in
   that index, except the packages NOT_TAKEN names;
 and builds two packages from their files:
@@ -85,7 +86,7 @@ _spec.loader.exec_module(probe)
 fetch = probe.fetch
 
 R36_RELEASE = 'r36.4'
-REVISION = '+u26.1'
+REVISION = '+u26.2'
 ARCH = 'arm64'
 TARGET = 'targets/aarch64-linux'
 COMPAT = 'cuda-compat-12-2'
@@ -93,7 +94,7 @@ COMPAT_DIR = 'usr/local/cuda-12.2/compat/'
 # Dependency groups (first alternative in the index); {m} is CUDA 12's minor version.
 RUNTIME_ROOTS = ['cuda-libraries-12-{m}', 'libcudnn9-cuda-12']
 DEV_ROOTS = ['cuda-compiler-12-{m} | cuda-nvcc-12-{m}', 'cuda-libraries-dev-12-{m} | cuda-cudart-dev-12-{m}',
-             'libcudnn9-dev-cuda-12']
+             'cuda-nvml-dev-12-{m}', 'libcudnn9-dev-cuda-12']
 NOT_TAKEN = [
     (r'cuda-toolkit(-12(-\d+)?)?-config-common',
      'points /usr/local/cuda and the library path at CUDA 12 (update-alternatives, /etc/ld.so.conf.d)'),

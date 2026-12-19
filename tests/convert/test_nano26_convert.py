@@ -410,7 +410,7 @@ def mirror_test(tmp, root, plan):
         with open(os.path.join(mirror, 'sets', name)) as f:
             sets[name[:-len('.txt')]] = [line.split('  ', 1) for line in f.read().splitlines()]
     counts = {name: len(lines) for name, lines in sets.items()}
-    report('sets and their sizes', counts == {'l4t': 20, 'install': 19, 'trt82': 9, 'cuda12': 12}, counts)
+    report('sets and their sizes', counts == {'l4t': 20, 'install': 19, 'trt82': 9, 'cuda12': 13}, counts)
     bad = [rel for lines in sets.values() for digest, rel in lines
            if not os.path.isfile(os.path.join(mirror, rel)) or hashlib.sha256(
                open(os.path.join(mirror, rel), 'rb').read()).hexdigest() != digest]
@@ -459,7 +459,7 @@ def mirror_test(tmp, root, plan):
             sources.mkdir()
             got = [b.fetch.obtain(base_url, entry, sources, []) for _, base_url, entry, _ in chosen]
         linked = all(os.stat(str(g)).st_nlink == 2 for g in got)
-        report('CUDA 12 builder reads the copy', minor == 6 and len(got) == 12 and linked,
+        report('CUDA 12 builder reads the copy', minor == 6 and len(got) == 13 and linked,
                'minor %s, %d packages, hard-linked %s' % (minor, len(got), linked))
         report('CUDA 12 builder takes the same set', sorted(g.name for g in got) == base['cuda12'])
     except SystemExit as e:
