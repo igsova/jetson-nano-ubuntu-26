@@ -32,12 +32,12 @@ live programs below.</sub>
 
 | | |
 | --- | --- |
-| Board | Jetson Nano 4GB developer kit, B01 carrier (the only one tested) |
+| Board | Jetson Nano 4GB developer kit (B01 carrier) and Jetson Nano 2GB developer kit (`nvidia,p3542-0000+p3448-0003`) |
 | From | JetPack 4.6.6: Ubuntu 18.04, Linux 4.9, CUDA 10.2 |
 | To | Ubuntu 26.04.1 LTS with its own systemd, Linux 5.10.216, CUDA 11.4 and 12.6, TensorRT 8.2 and 8.5 |
 | Kernel work | [27 patches](patches/jp5/README.md) (35 files, 1,523 lines added), a device tree and a config fragment, found over 39 numbered trials on the board |
 | Safety | Only the microSD card changes. The boot firmware and eFuses are never written, and the hardware runs at JetPack 4's clocks and voltages. [Details](docs/SAFETY.md) |
-| Status | Works on one Nano. A [ready-made image](#the-ready-made-image) went from a blank card to the desktop with every check passing (2026-12-01); the converter ran end to end once (2026-10-22) |
+| Status | Tested on two boards: a 4GB B01 [ready-made image](#the-ready-made-image) passed every check (2026-12-01), the 2GB booted end-to-end (2026-12-12), and the converter ran once on 4GB B01 (2026-10-22) |
 
 ## Why
 
@@ -115,8 +115,11 @@ Untested:
   under Ubuntu 26.04 at an earlier stage, still on the old kernel (talker
   and listener, `ros2 doctor` 5 of 5); it has not been installed again
   since the move to 5.10.
-- Any other board: the A02 carrier, the 2GB Nano and the eMMC module. The
-  converter refuses them.
+- The 2GB Nano (`nvidia,p3542-0000+p3448-0003`) has been booted and verified
+  on real hardware with the ready-made image (`2026-12-12`), though its
+  in-place converter path has not been run on hardware. The 4GB A02 carrier
+  (one camera connector) is still untested, and it and eMMC modules are
+  refused.
 
 ## Is it safe?
 
@@ -138,10 +141,11 @@ The longer answer, with how to check each point yourself, is in
   passed on are the ready-made image's boot partitions, unmodified from
   NVIDIA's driver package with its licence; CUDA, cuDNN and TensorRT come
   from NVIDIA to each Nano. Nothing here sends anything anywhere.
-- **It has run on one board.** Nobody but the author has converted a Nano
-  yet. The chip's over-temperature throttling and shutdown were never
-  tested under 5.10. The kernel, NVIDIA's libraries and the desktop's X
-  server get no security updates; Ubuntu's own packages do.
+- **It has been tested on two boards.** A 4GB B01 developer kit and a 2GB
+  developer kit have booted this system on real hardware; nobody else has
+  reported converting a Nano yet. The chip's over-temperature throttling and
+  shutdown were never tested under 5.10. The kernel, NVIDIA's libraries and
+  the desktop's X server get no security updates; Ubuntu's own packages do.
 
 Treat it as an experiment: use a card you can afford to rewrite, and
 [back it up first](docs/BACKUP.md) if it holds anything you care about.
@@ -151,11 +155,14 @@ Treat it as an experiment: use a card you can afford to rewrite, and
 There are two ways. The ready-made image is the quick one; the converter
 builds the same system from your own JetPack card.
 
-Either way you need a Jetson Nano 4GB on the B01 carrier board (two camera
-connectors), a microSD card of 32 GB or more that you can erase, a computer
-with a card reader and [balenaEtcher](https://etcher.balena.io/), and on the
-Nano an HDMI screen, a USB keyboard and internet: a USB Wi-Fi adapter
-(tested) or Ethernet (never tested, see above).
+The ready-made image and converter target the tested Jetson Nano 4GB on the
+B01 carrier board (two camera connectors) and the tested Jetson Nano 2GB
+developer kit (`nvidia,p3542-0000+p3448-0003`). The 4GB A02 carrier (one
+camera connector) remains untested and unsupported.
+Both routes need a microSD card of 32 GB or more that you can erase, a
+computer with a card reader and [balenaEtcher](https://etcher.balena.io/),
+and on the Nano an HDMI screen, a USB keyboard and internet: a USB Wi-Fi
+adapter (tested) or Ethernet (never tested, see above).
 
 ### The ready-made image
 
@@ -241,7 +248,9 @@ JetPack, write NVIDIA's image to the card again.
    into a 6 GB image (estimate). The image holds your password hash, SSH
    keys and Wi-Fi passwords, so keep it to yourself. The kernel it would
    download is not published yet: add `--kernel DIR` with a kernel built by
-   [build-jp5-kernel.sh](scripts/host/build-jp5-kernel.sh).
+   [build-jp5-kernel.sh](scripts/host/build-jp5-kernel.sh). The script builds
+   the device trees of both the 4GB B01 and the 2GB board; the converter
+   detects the board compatible and installs the matching tree.
 
 3. **Copy it to your computer:**
 

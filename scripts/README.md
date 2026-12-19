@@ -70,7 +70,7 @@ package hashes in `jetson/install-u26-r35.sh`.
 | `check-u26-board.sh` | Read-only check of USB, network, serial ports, clocks, power mode and fan |
 | `check-u26-power.sh` | Switches between the 5 W and MAXN power modes and back, and shows the fan starting under load |
 | `check-usb-webcam.py` | Checks a USB webcam: formats, frame rates, a capture and its microphone |
-| `arm-u26-kernel.sh`, `nano-u26-kernel-once` | Try a new kernel build for **one boot**. The previous boot menu is put back before anything else runs, so a kernel that fails leaves the Nano on the old one; `--keep` makes the new one the default |
+| `arm-u26-kernel.sh`, `nano-u26-kernel-once` | Try a new kernel and matching device tree for **one boot** on a Nano B01 or 2GB profile. The previous boot menu is put back before anything else runs, so a kernel that fails leaves the Nano on the old one; `--keep` makes the new one the default |
 | `add-u26-gcc11.sh` | GCC 11 for CUDA 11.4's `nvcc`, which supports nothing newer; Ubuntu 26.04 ships nothing older. The converter installs it already |
 | `install-u26-r35.sh` | How the reference card moved from JetPack 4's GPU stack to JetPack 5's. The converter installs JetPack 5's from the start and only reads this file's pins |
 

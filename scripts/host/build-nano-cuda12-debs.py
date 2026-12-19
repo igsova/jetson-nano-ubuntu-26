@@ -62,7 +62,8 @@ library not found (UNRESOLVED) are reported together before the build stops;
 pass the failed build's sources/ to the next one with --reuse.
 
 Runs as an ordinary user; needs gpg, gpgv and dpkg-deb, and about 12 GB free
-in OUT_DIR. NVIDIA's files stay in OUT_DIR and never go into git.
+in OUT_DIR. Package-build scratch files also go there, not in /tmp, which
+may be a small tmpfs. NVIDIA's files stay in OUT_DIR and never go into git.
 """
 import argparse
 import hashlib
@@ -545,7 +546,8 @@ def build_deb(stage, package, version, out):
     deb = out / f'{package}_{version}_{ARCH}.deb'
     print(f'BUILDING {deb.name} (xz; the runtime package takes a few minutes)', flush=True)
     subprocess.check_call(['dpkg-deb', '--root-owner-group', '-Zxz', '--build', str(root), str(deb)],
-                          stdout=subprocess.DEVNULL, env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch)})
+                          stdout=subprocess.DEVNULL,
+                          env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch), 'TMPDIR': str(stage.work)})
     return deb
 
 

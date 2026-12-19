@@ -17,9 +17,10 @@ In short:
 - **Every download is checked** against a signature or a pinned SHA-256
   before it is used, and comes from its publisher: Ubuntu, NVIDIA, and this
   repository for the kernel.
-- **It has run on one board.** A Jetson Nano 4GB developer kit with the B01
-  carrier. The converter refuses any other board. Treat it as an
-  experiment and use a card you can afford to rewrite.
+- **It has run on two boards.** A Jetson Nano 4GB developer kit (B01
+  carrier) and a Jetson Nano 2GB developer kit (`nvidia,p3542-0000+p3448-0003`).
+  The 4GB A02 carrier remains untested, and it and eMMC modules are refused.
+  Treat it as an experiment and use a card you can afford to rewrite.
 
 ## What gets written, and what never does
 
@@ -154,8 +155,9 @@ included), the time zone and the locale. Home folders are not copied.
 prints the whole plan without writing anything. The converter stops unless
 all of these hold:
 
-- the board is a Nano 4GB developer kit on the B01 carrier. The A02 carrier,
-  the 2GB Nano and eMMC modules are refused until someone tests them;
+- the board is either the tested Nano 4GB B01 (`nvidia,p3449-0000-b00+p3448-0000-b00`)
+  or the tested Nano 2GB (`nvidia,p3542-0000+p3448-0003`), and the matching
+  kernel device tree is provided. The untested 4GB A02 carrier and eMMC modules are refused;
 - the system is JetPack 4.6.6 (L4T R32.7.6) with NVIDIA's bootloader
   package at the same version, booted from the SD card;
 - NVIDIA's apt key on the card has the pinned fingerprint;
@@ -191,8 +193,10 @@ Tested on the real Nano:
   default since. The record of every trial is in
   [patches/jp5/NOTES.md](../patches/jp5/NOTES.md).
 - The whole converter, once, from a JetPack 4.6.6 card to the Ubuntu 26.04
-  desktop with every step passing (2026-10-22). Two problems showed up in
-  that run and were fixed.
+  desktop with every step passing on the 4GB B01 (2026-10-22). Two problems
+  showed up in that run and were fixed.
+- A ready-made image boot through stage 2 and desktop/CUDA checks on the Nano
+  2GB (`nvidia,p3542-0000+p3448-0003`, 2026-12-12).
 - What the converter's own checks cover at the end of every conversion:
   CUDA 11.4 and 12.6 computing correct results, cuDNN, TensorRT, OpenGL ES,
   Vulkan compute and both video converters.
@@ -209,10 +213,12 @@ Tested only on a PC:
 
 Not tested:
 
-- Any other board, carrier or module. Any card other than the three used
-  here.
-- A conversion by anyone other than the author. Until others have run it,
-  assume you may be the first to find a problem.
+- The 4GB A02 carrier, eMMC modules, any other board, carrier or module, and
+  any card other than the ones used here.
+- The in-place converter on the Nano 2GB (`nvidia,p3542-0000+p3448-0003`;
+  verified via the ready-made image), or a conversion by anyone other than
+  the project contributors. Until others have run it, assume you may be the
+  first to find a problem.
 - The converter since the repository was reorganised for publication: the
   PC tests pass, but it has not been re-run on the Nano.
 - The DisplayPort output, CSI cameras and the board's own audio, which are

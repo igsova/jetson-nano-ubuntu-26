@@ -8,15 +8,16 @@ Linux 5.10, though. R35 has no device tree for the board, and with one, the
 first boots ended in a kernel panic and then in a clock framework that
 froze every driver.
 
-This folder is what it took: 27 patches, one device tree and a short config
-fragment.
+This folder is what it took: 27 patches, a shared device-tree adaptation
+with selectable Nano 4GB B01 and Nano 2GB board descriptions, and a short
+config fragment.
 
 | | |
 | --- | --- |
 | Base | NVIDIA L4T R35.6.0, Linux 5.10.216, from [OE4T's mirror](https://github.com/OE4T/linux-tegra-5.10) at `4bce4d14` |
 | Patches applied | 27, touching 35 files: 1,523 lines added, 77 removed |
 | Diagnostic patches set aside | 2, in [diagnostic/](diagnostic) |
-| Device tree | NVIDIA's own Nano B01 tree from L4T R32.7.6, compiled for 5.10, with the changes [below](#the-device-tree) |
+| Device tree | NVIDIA's own Nano B01 or 2GB tree from L4T R32.7.6, compiled for 5.10, with the changes [below](#the-device-tree) |
 | Found and tested with | 39 numbered boot trials on a real Nano, 13 to 15 October 2026, and a few later builds |
 | Result | The CPU, GPU and memory run at the same clocks as under NVIDIA's 4.9 kernel, CUDA computes correct results, and trial 38's boot logged no kernel warning |
 
@@ -170,9 +171,11 @@ those in `diagnostic/`.
 ## The device tree
 
 [tegra210-p3448-0000-p3449-0000-b00-r35.dts](tegra210-p3448-0000-p3449-0000-b00-r35.dts)
-is not a new board description. It includes NVIDIA's own R32.7.6 tree for
-the Nano B01 and compiles it for 5.10, then changes what the newer drivers
-need. The changes that mattered most:
+is not a new board description. By default it includes NVIDIA's own
+R32.7.6 tree for the Nano B01; `NANO26_2GB` selects NVIDIA's 2GB P3542 /
+P3448-0003 tree instead. Both are compiled for 5.10 and receive the same
+kernel adaptations, while preserving their board-specific memory timings,
+pinmux, GPIO and USB power setup. The changes that mattered most:
 
 - **The GPU's voltage regulator.** The GPU passed CUDA at its two lower
   clocks and crashed at 921.6 MHz. Its rail is set by a PWM signal, and
@@ -200,7 +203,9 @@ need. The changes that mattered most:
   up on 5.10 yet.
 
 The second file, `...-gpu-smmu.dts`, is a variant that also puts the GPU
-behind the IOMMU. It was a fallback that was never needed.
+behind the IOMMU. It was a fallback that was never needed. The 2GB device
+tree (`tegra210-p3448-0003-p3542-0000-r35.dts`) has been booted and verified
+on a real Nano 2GB (`2026-12-12`).
 
 ## The config fragment
 
@@ -235,7 +240,7 @@ On an x86-64 Ubuntu PC, as an ordinary user:
 ```bash
 sudo apt install gcc-13-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-13 \
   make bc bison flex libssl-dev kmod git python3
-bash scripts/host/build-jp5-kernel.sh                  # into artifacts/jp5, about 14 GB
+bash scripts/host/build-jp5-kernel.sh                  # both boards' trees; into artifacts/jp5
 bash scripts/host/pack-jp5-kernel.sh artifacts/jp5/out DEST_DIR
 ```
 
@@ -258,8 +263,9 @@ is packed.
 - The DisplayPort output, CSI cameras and audio are still switched off in
   the device tree, and the 40-pin header is untested. The main
   [README](../../README.md) keeps the current list.
-- They were tested on one board: a Jetson Nano 4GB developer kit with the
-  B01 carrier.
+- The 4GB B01 tree and kernel were tested on one Nano (2026-12-01), and the
+  2GB tree and kernel were booted and verified on a real Nano 2GB (2026-12-12).
+  The 4GB A02 carrier remains untested.
 
 Everything in this folder is GPL-2.0-only, like the kernel it changes
 ([LICENSE](../LICENSE)).

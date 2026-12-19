@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Jetson Nano (p3448-0000 module rev 400, p3449-0000 carrier) for the
- * L4T R35.6 (JetPack 5) 5.10 kernel. Built on NVIDIA's R32.7.6 board
- * description compiled with LINUX_VERSION=510; see README.md here.
+ * Jetson Nano 4GB B01, or 2GB P3542 with P3448-0003, for the L4T R35.6
+ * (JetPack 5) 5.10 kernel. Built on NVIDIA's R32.7.6 board description
+ * compiled with LINUX_VERSION=510; see README.md here.
  */
+#ifdef NANO26_2GB
+#include "tegra210-p3448-0003-p3542-0000.dts"
+#else
 #include "tegra210-p3448-0000-p3449-0000-b00.dts"
+#endif
 
 /*
  * 5.10 has no plugin manager. Apply the fragments the 4.9 kernel selects
@@ -131,7 +135,9 @@
 &{/host1x/i2c@546c0000} { status = "disabled"; };
 &{/mipical} { status = "disabled"; };
 &{/camera-pcl} { status = "disabled"; };
+#ifndef NANO26_2GB
 &{/cam_i2cmux} { status = "disabled"; };
+#endif
 &{/tegra-camera-platform} { status = "disabled"; };
 &{/host1x/vic} { status = "disabled"; };
 &{/host1x/tsec} { status = "disabled"; };

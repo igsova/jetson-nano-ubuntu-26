@@ -18,8 +18,9 @@ or with a second card in a USB card reader:
 
 Checks, each a line, then NANO26_CHECKS=PASS or FAIL:
   root       running as root (the source card's table needs it);
-  board      a Nano 4GB SD developer kit on the B01 carrier, the only board
-             this project has tested (device tree compatible);
+  board      a Nano 4GB SD developer kit on the B01 carrier or a Nano 2GB SD
+             developer kit, the boards this project has tested (device tree
+             compatible);
   l4t        L4T R32.7.6 (JetPack 4.6.6), with NVIDIA's bootloader package
              at 32.7.6, so the board's boot firmware is the one tested;
   boot       the running system's root is the SD card's APP (mmcblk0p1);
@@ -32,7 +33,7 @@ Checks, each a line, then NANO26_CHECKS=PASS or FAIL:
              size; by default all the free space up to IMAGE_WORK_MAX);
   kernel     the 5.10 kernel folder (--kernel; build-jp5-kernel.sh's out/):
              every file matches its SHA256SUMS, Image is KERNEL_RELEASE, and
-             the Nano B01 device tree and the modules with nvgpu are there.
+             the matching board device tree and the modules with nvgpu are there.
              Without --kernel, once KERNEL_BUNDLE_SHA256 is pinned, the
              published download, fetched when writing, checked against that
              SHA-256, unpacked in /var/tmp and checked the same way; until
@@ -142,6 +143,12 @@ import uuid
 import zlib
 
 COMPATIBLE = 'nvidia,p3449-0000-b00+p3448-0000-b00'
+COMPATIBLE_2GB = 'nvidia,p3542-0000+p3448-0003'
+BOARDS = {
+    COMPATIBLE: ('Jetson Nano 4GB B01', 'tegra210-p3448-0000-p3449-0000-b00-r35.dtb', COMPATIBLE),
+    COMPATIBLE_2GB: ('Jetson Nano 2GB',
+                     'tegra210-p3448-0003-p3542-0000-r35.dtb', COMPATIBLE_2GB),
+}
 L4T_RELEASE = ('32', '7.6')
 BOOTLOADER_PACKAGE = 'nvidia-l4t-bootloader'
 SOURCE_DISK = 'mmcblk0'
@@ -184,7 +191,6 @@ LICENCES = [
 ]
 
 KERNEL_RELEASE = '5.10.216-tegra'
-DTB = 'tegra210-p3448-0000-p3449-0000-b00-r35.dtb'
 XUSB = 'lib/firmware/tegra21x_xusb_firmware'            # JetPack 4's USB 3 controller firmware
 UPSTREAM_XUSB = 'lib/firmware/nvidia/tegra210/xusb.bin'  # the name 5.10's xhci-tegra asks for
 # Ubuntu Base 26.04.1; the SHA-256 is the one in Ubuntu's signed SHA256SUMS
@@ -398,13 +404,21 @@ def read_gpt(f):
 
 # --- checks ---
 
+
+def board_profile():
+    names = [name for name in read_text('/proc/device-tree/compatible', '').split('\0') if name]
+    return next((BOARDS[name] for name in names if name in BOARDS), None)
+
+
 def check_board(c):
     raw = read_text('/proc/device-tree/compatible', '')
     names = [n for n in raw.split('\0') if n]
     model = read_text('/proc/device-tree/model', '').strip('\0\n')
-    ok = COMPATIBLE in names
+    profile = next((BOARDS[name] for name in names if name in BOARDS), None)
+    ok = profile is not None
     return c.result('board', ok, '%s (%s)' % (names[0] if names else 'no device tree', model or 'no model')
-                    + ('' if ok else '; this converter is tested only on ' + COMPATIBLE))
+                    + (('; using ' + profile[0] + ' device tree') if ok else
+                       '; supported device trees are ' + ', '.join(BOARDS)))
 
 
 def dpkg_version(package):
@@ -599,6 +613,9 @@ def fetch_kernel(folder):
 
 def check_kernel(c, folder):
     """build-jp5-kernel.sh's out/: every file in SHA256SUMS, the Image, DTB and modules."""
+    profile = board_profile() or BOARDS[COMPATIBLE]
+    dtb = profile[1]
+    compatible = profile[2]
     sums = {}
     try:
         with open(os.path.join(folder, 'SHA256SUMS')) as f:
@@ -627,12 +644,12 @@ def check_kernel(c, folder):
     except OSError:
         problems.append('no Image')
     try:
-        with open(os.path.join(folder, 'dtb', DTB), 'rb') as f:
+        with open(os.path.join(folder, 'dtb', dtb), 'rb') as f:
             data = f.read()
-        if data[:4] != b'\xd0\x0d\xfe\xed' or COMPATIBLE.encode() not in data:
-            problems.append('dtb/%s is not the Nano B01 device tree' % DTB)
+        if data[:4] != b'\xd0\x0d\xfe\xed' or compatible.encode() not in data:
+            problems.append('dtb/%s is not the %s device tree' % (dtb, profile[0]))
     except OSError:
-        problems.append('no dtb/%s' % DTB)
+        problems.append('no dtb/%s' % dtb)
     dep = os.path.join(folder, 'modules/lib/modules', KERNEL_RELEASE, 'modules.dep')
     try:
         with open(dep) as f:
@@ -1522,9 +1539,11 @@ def cpio_newc(entries):
 
 def install_kernel(app, kernel, partuuid):
     """The 5.10 kernel, device tree, initrd and modules, and the two boot entries."""
+    profile = board_profile() or BOARDS[COMPATIBLE]
+    dtb = profile[1]
     boot = os.path.join(app, 'boot/jp5')
     copy_file(os.path.join(kernel, 'Image'), os.path.join(boot, 'Image'), 0o644)
-    copy_file(os.path.join(kernel, 'dtb', DTB), os.path.join(boot, DTB), 0o644)
+    copy_file(os.path.join(kernel, 'dtb', dtb), os.path.join(boot, dtb), 0o644)
     with open(path('/' + XUSB), 'rb') as f:
         xusb = f.read()
     with open(os.path.join(boot, 'initrd-firmware.cpio'), 'wb') as f:
@@ -1536,9 +1555,9 @@ def install_kernel(app, kernel, partuuid):
     append = APPEND % partuuid
     write_file(os.path.join(app, 'boot/extlinux/extlinux.conf'), EXTLINUX % {
         'label': 'first-boot', 'menu': 'Ubuntu 26.04 first boot (installs, then restarts)',
-        'dtb': DTB, 'append': append + ' init=' + FIRST_BOOT})
+        'dtb': dtb, 'append': append + ' init=' + FIRST_BOOT})
     write_file(os.path.join(app, STATE, 'extlinux.conf'), EXTLINUX % {
-        'label': 'u26', 'menu': 'Ubuntu 26.04 (5.10 kernel)', 'dtb': DTB, 'append': append})
+        'label': 'u26', 'menu': 'Ubuntu 26.04 (5.10 kernel)', 'dtb': dtb, 'append': append})
     say('  kernel %s with its device tree, initrd and modules; extlinux.conf boots the first boot'
         % KERNEL_RELEASE)
 

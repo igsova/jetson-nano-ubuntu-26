@@ -9,11 +9,11 @@
 #
 # Run as root on a Nano running this project's Ubuntu 26.04, with
 # nano-u26-kernel-once next to this script. It was written for and tested on
-# the project's own card; a converted card has the same u26 boot entry, but
-# this script has not been run on one. IMAGE is a kernel Image from
+# the project's own B01 card, and also accepts the tested 2GB Nano compatible.
+# IMAGE is a kernel Image from
 # build-jp5-kernel.sh with the running release (5.10.216-tegra), so the
-# installed modules, device tree and initrd stay as they are; SHA256 is its
-# hash from the build's output. Arming copies IMAGE into /boot next to the
+# installed modules and initrd stay as they are; SHA256 is its hash from the
+# build's output. Arming copies IMAGE into /boot next to the
 # u26 entry's kernel as Image-<first 12 hex digits>, installs that init with
 # the SHA-256 of the current and the armed extlinux.conf, and makes
 # extlinux.conf the current file with one more entry, u26-next, selected by
@@ -23,11 +23,10 @@
 # or power cut (panic=10 restarts the Nano 10 s after a kernel panic). U-Boot's
 # menu still lists u26.
 #
-# With DTB and its SHA-256 (the build's dtb/tegra210-p3448-0000-p3449-0000-
-# b00-r35.dtb), the device tree is tried too: it is copied next to u26's as
-# <its name>-<first 12 hex digits>.dtb and u26-next boots it in place of
-# u26's. IMAGE may then be the Image u26 already boots, to try a device tree
-# alone.
+# With DTB and its SHA-256 (the board-matching file from build-jp5-kernel.sh),
+# the device tree is tried too: it is copied next to u26's as <its name>-
+# <first 12 hex digits>.dtb and u26-next boots it in place of u26's. IMAGE may
+# then be the Image u26 already boots, to try a device tree alone.
 #
 # --keep, after that boot put the file back: u26 boots the tried Image (and
 # device tree) by default, and u26-prev, listed after it, the kernel u26
@@ -38,7 +37,10 @@
 set -euo pipefail
 
 KERNEL=5.10.216-tegra
-COMPATIBLE=nvidia,p3449-0000-b00+p3448-0000-b00  # the Nano B01 device tree's
+COMPATIBLES=(
+    nvidia,p3449-0000-b00+p3448-0000-b00
+    nvidia,p3542-0000+p3448-0003
+)
 ROOT=''  # where this system's root is ('' for /)
 CONF=$ROOT/boot/extlinux/extlinux.conf
 INIT=/usr/local/sbin/nano-u26-kernel-once
@@ -69,6 +71,18 @@ for tool in python3 sha256sum findmnt blkid; do
     command -v "$tool" > /dev/null || die "no $tool"
 done
 sha() { sha256sum "$1" | cut -d' ' -f1; }
+board_compatible=''
+if [[ $mode == arm && $# -eq 4 ]]; then
+    [[ -r /proc/device-tree/compatible ]] || die 'cannot read the running device-tree compatible'
+    running_compatibles=$(tr '\0' '\n' < /proc/device-tree/compatible)
+    for candidate in "${COMPATIBLES[@]}"; do
+        if grep -Fxq "$candidate" <<< "$running_compatibles"; then
+            [[ -z $board_compatible ]] || die 'running device tree matches multiple Nano profiles'
+            board_compatible=$candidate
+        fi
+    done
+    [[ -n $board_compatible ]] || die 'running board is not a supported Nano profile'
+fi
 # Replace extlinux.conf with FILE in one rename, and check it took.
 put_conf() {
     cp "$1" "$CONF.u26-next" && sync && mv -f "$CONF.u26-next" "$CONF" && sync
@@ -204,7 +218,8 @@ if [[ $# -eq 4 ]]; then
     dtb_size=$(stat -L -c %s "$dtb_src")
     (( dtb_size > 50000 && dtb_size < 2000000 )) || die "$3 is $dtb_size bytes, not a device tree"
     [[ $(od -An -tx1 -N4 "$dtb_src" | tr -d ' \n') == d00dfeed ]] || die "$3 is not a device tree blob"
-    LC_ALL=C grep -qaF "$COMPATIBLE" "$dtb_src" || die "$3 is not the Nano B01 device tree"
+    LC_ALL=C grep -qaF "$board_compatible" "$dtb_src" \
+        || die "$3 does not match the running board ($board_compatible)"
     [[ $(sha "$ROOT$fdt") != "$dtb_got" ]] || die "u26 already boots this device tree ($fdt)"
     # Named after u26's device tree, less the hash an earlier --keep left on it.
     stem=${fdt##*/}

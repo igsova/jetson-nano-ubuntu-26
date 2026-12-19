@@ -36,8 +36,9 @@ own plan: [RELEASE_IMAGE.md](RELEASE_IMAGE.md) (2026-11-30).
 
 ## Goal
 
-Someone with an original Jetson Nano 4GB developer kit and NVIDIA's own
-JetPack 4.6 card runs one command and ends up with what the reference card runs today:
+Someone with an original Jetson Nano 4GB developer kit or the 2GB Nano and
+NVIDIA's own JetPack 4.6 card runs one command and ends up with what the
+reference card runs today:
 
 - Ubuntu 26.04 with its own systemd, on JetPack 5's 5.10 kernel with this
   repository's patches;
@@ -108,10 +109,11 @@ a working fallback: putting it back is the recovery.
 
 It refuses to start unless all of these hold:
 
-- the board is a Nano 4GB SD developer kit: device tree compatible
-  `nvidia,p3449-0000-b00+p3448-0000-b00`, the B01 carrier, which is the only
-  one tested. The A02 carrier, the 2GB Nano and the eMMC module are
-  refused until someone tests them;
+- the board is either the tested Nano 4GB B01 SD developer kit
+  (`nvidia,p3449-0000-b00+p3448-0000-b00`) or the tested Nano 2GB SD
+  developer kit (`nvidia,p3542-0000+p3448-0003`). The converter detects the
+  compatible and requires the matching kernel device tree;
+  `build-jp5-kernel.sh` builds both boards' trees in every run. The untested 4GB A02 carrier and eMMC module remain unsupported;
 - the running system is L4T R32.7.6 (JetPack 4.6.6), including NVIDIA's
   bootloader package, so the board's boot firmware matches what was tested;
 - it runs as root, booted from the SD card (`mmcblk0`), with internet
@@ -299,9 +301,11 @@ allows only for files the account owns).
 
 A set's packages leave the mirror as soon as the step that installs them
 passes, which keeps the card's free space up for the CUDA 12 build (its
-builder wants 12 GB free). Each step that passes is marked and not run
-again. If one fails, the service stops there and leaves the text login (and
-SSH) with the log and the report; it runs again at the next boot, or with
+builder wants 12 GB free). Its package-compression scratch files go under
+the build folder too, rather than into `/tmp`, which may be a small tmpfs.
+Each step that passes is marked and not run again. If one fails, the service
+stops there and leaves the text login (and SSH) with the log and the report;
+it runs again at the next boot, or with
 `sudo systemctl start nano26-stage2`, from that step.
 
 ## What it reuses
@@ -438,9 +442,11 @@ before the Vulkan check.
 - **The kernel release.** The converter downloads the kernel from a release
   of this repository, with its SHA-256 pinned in the converter. Until that
   release is published it needs `--kernel DIR`.
-- **A02 carrier boards, the 2GB Nano and the eMMC module.** The device tree
-  is the B01 carrier's, and the converter refuses the others until someone
-  tests them.
+- **The Nano 2GB converter run and 4GB A02 carrier.** The 2GB device tree
+  (`nvidia,p3542-0000+p3448-0003`) has been booted and verified on real 2GB
+  hardware via the ready-made image (`2026-12-12`), though the in-place
+  converter has not yet been run on a 2GB card. The 4GB A02 carrier and
+  eMMC module remain untested and unsupported.
 - **A ready-made image.** Planned as a later step, built by the same code,
   and not made yet. Publishing one would redistribute Ubuntu's and NVIDIA's
   files, which their terms would have to allow; the converter avoids that

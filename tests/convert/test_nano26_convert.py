@@ -141,6 +141,7 @@ def make_root(root):
 
 KERNEL = '5.10.216-tegra'
 DTB = 'tegra210-p3448-0000-p3449-0000-b00-r35.dtb'
+DTB_2GB = 'tegra210-p3448-0003-p3542-0000-r35.dtb'
 
 
 def make_kernel(folder, release=KERNEL, builder='stand-in@test'):
@@ -152,6 +153,7 @@ def make_kernel(folder, release=KERNEL, builder='stand-in@test'):
     image[1024:1024 + len(banner)] = banner
     write(folder, 'Image', bytes(image))
     write(folder, 'dtb/' + DTB, b'\xd0\x0d\xfe\xed' + b'\0' * 60 + b'nvidia,p3449-0000-b00+p3448-0000-b00\0')
+    write(folder, 'dtb/' + DTB_2GB, b'\xd0\x0d\xfe\xed' + b'\0' * 60 + b'nvidia,p3542-0000+p3448-0003\0')
     mods = 'modules/lib/modules/%s/' % release
     write(folder, mods + 'kernel/drivers/video/tegra/nvmap/nvmap.ko', b'stand-in nvmap')
     write(folder, mods + 'kernel/drivers/gpu/nvgpu/nvgpu.ko', b'stand-in nvgpu')
@@ -167,6 +169,34 @@ def make_kernel(folder, release=KERNEL, builder='stand-in@test'):
                 with open(os.path.join(top, name), 'rb') as f:
                     sums.append('%s  %s\n' % (hashlib.sha256(f.read()).hexdigest(), rel))
     write(folder, 'SHA256SUMS', ''.join(sorted(sums, key=lambda l: l.split('  ', 1)[1])))
+
+
+def install_kernel_profile_test(mod, tmp, root, kernel, compatible, selected_dtb, other_dtb):
+    app = os.path.join(tmp, 'install-' + selected_dtb)
+    compatible_path = os.path.join(root, 'proc/device-tree/compatible')
+    with open(compatible_path, 'rb') as f:
+        previous_compatible = f.read()
+    write(root, '/proc/device-tree/compatible', compatible)
+    previous_root, previous_copy = mod.ROOT, mod.copy_file
+
+    def copy_without_chown(src, dst, mode, uid=0, gid=0):
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
+        os.chmod(dst, mode)
+
+    try:
+        mod.ROOT = root
+        mod.copy_file = copy_without_chown
+        mod.install_kernel(app, kernel, 'stand-in-partuuid')
+    finally:
+        mod.ROOT, mod.copy_file = previous_root, previous_copy
+        write(root, '/proc/device-tree/compatible', previous_compatible)
+    boot = os.path.join(app, 'boot/jp5')
+    conf = open(os.path.join(app, 'boot/extlinux/extlinux.conf')).read()
+    return (open(os.path.join(boot, selected_dtb), 'rb').read()
+            == open(os.path.join(kernel, 'dtb', selected_dtb), 'rb').read()
+            and not os.path.exists(os.path.join(boot, other_dtb))
+            and 'FDT /boot/jp5/' + selected_dtb in conf)
 
 
 def load_tool():
@@ -385,6 +415,36 @@ def load_file(path, name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def cuda12_build_tmpdir_test(tmp):
+    """CUDA package compression must not use a possibly small /tmp tmpfs."""
+    builder = load_file(
+        os.path.join(REPO, 'scripts/host/build-nano-cuda12-debs.py'), 'cuda12_tmpdir_test')
+    work = Path(tmp) / 'cuda12-compress-work'
+    root = work / 'stage' / 'nano-cuda12'
+    out = work / 'debs'
+    (root / 'DEBIAN').mkdir(parents=True)
+    out.mkdir()
+
+    class Stage:
+        epoch = 0
+
+        def __init__(self):
+            self.work = work
+
+        def root(self, _package):
+            return root
+
+    calls = []
+    check_call = builder.subprocess.check_call
+    builder.subprocess.check_call = lambda command, **kwargs: calls.append((command, kwargs['env']))
+    try:
+        builder.build_deb(Stage(), 'nano-cuda12', '12.6+u26.1', out)
+    finally:
+        builder.subprocess.check_call = check_call
+    ok = len(calls) == 1 and calls[0][1].get('TMPDIR') == str(work)
+    report('CUDA package scratch uses build storage', ok, calls[0][1].get('TMPDIR') if calls else 'no call')
 
 
 def mirror_test(tmp, root, plan):
@@ -710,6 +770,12 @@ def main():
 
         kernel = os.path.join(tmp, 'kernel')
         make_kernel(kernel)
+        report('B01 install selects matching DTB', install_kernel_profile_test(
+            mod, tmp, root, kernel,
+            b'nvidia,p3449-0000-b00+p3448-0000-b00\0nvidia,jetson-nano\0nvidia,tegra210\0', DTB, DTB_2GB))
+        report('2GB install selects matching DTB', install_kernel_profile_test(
+            mod, tmp, root, kernel,
+            b'nvidia,p3542-0000+p3448-0003\0nvidia,jetson-nano-2gb\0nvidia,tegra210\0', DTB_2GB, DTB))
         expect('dry run, USB card', run(root, source, '--target', '/dev/sda', '--dry-run', '--offline',
                                         '--kernel', kernel), 0,
                ['CHECK board    PASS', 'CHECK l4t      PASS', 'CHECK boot     PASS', 'CHECK source   PASS',
@@ -793,9 +859,24 @@ def main():
             src = change(r2) or source
             expect(label, run(r2, src, '--target', '/dev/sda', '--dry-run', '--offline'), code, present)
 
-        variant('2GB Nano refused', lambda r: write(r, '/proc/device-tree/compatible',
+        variant('2GB Nano profile selected', lambda r: write(r, '/proc/device-tree/compatible',
+                b'nvidia,p3542-0000+p3448-0003\0nvidia,jetson-nano-2gb\0nvidia,jetson-nano\0nvidia,tegra210\0'),
+                0, ['CHECK board    PASS', 'using Jetson Nano 2GB device tree',
+                    'CHECK kernel   SKIP  dry run without --kernel', 'NANO26_CHECKS=PASS'])
+        variant('unsupported Nano compatible refused', lambda r: write(r, '/proc/device-tree/compatible',
                 b'nvidia,p3541-0000+p3448-0003\0nvidia,jetson-nano-2gb\0nvidia,tegra210\0'), 1,
-                ['CHECK board    FAIL', 'tested only on nvidia,p3449-0000-b00+p3448-0000-b00'])
+                ['CHECK board    FAIL', 'supported device trees are'])
+        root_2gb = os.path.join(tmp, 'root-2gb-without-matching-kernel')
+        shutil.copytree(root, root_2gb, symlinks=True)
+        write(root_2gb, '/proc/device-tree/compatible',
+              b'nvidia,p3542-0000+p3448-0003\0nvidia,jetson-nano-2gb\0nvidia,tegra210\0')
+        kernel_4gb_only = os.path.join(tmp, 'kernel-4gb-only')
+        shutil.copytree(kernel, kernel_4gb_only)
+        os.unlink(os.path.join(kernel_4gb_only, 'dtb', DTB_2GB))
+        expect('2GB Nano requires its matching kernel tree',
+               run(root_2gb, source, '--target', '/dev/sda', '--dry-run', '--offline',
+                   '--kernel', kernel_4gb_only), 1,
+               ['CHECK kernel   FAIL', 'no dtb/' + DTB_2GB])
         variant('JetPack 4.6.1 refused', lambda r: write(r, '/etc/nv_tegra_release',
                 '# R32 (release), REVISION: 7.1, GCID: 1, BOARD: t210ref\n'), 1,
                 ['CHECK l4t      FAIL  L4T R32.7.1', 'update to JetPack 4.6.6'])
@@ -855,6 +936,7 @@ def main():
             failures.append('record')
 
         mirror_test(tmp, root, plan)
+        cuda12_build_tmpdir_test(tmp)
         stage2_settings_test()
         release_test(tmp, root, source, kernel)
     finally:
