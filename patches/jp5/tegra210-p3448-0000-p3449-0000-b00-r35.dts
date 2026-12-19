@@ -345,9 +345,12 @@
  *
  * With fb0_carveout still empty (the bootloader does not fill it, and 5.10's
  * path ignores tegra_fbmem=), tegra_fb allocates its buffer on first use,
- * 40 MiB by default out of the 64 MiB CMA area that nvgpu also uses without
- * an IOMMU. 16 MiB holds one 32 bpp buffer up to 2560x1440. (Behind the SMMU
- * from trial 23, the buffer's pages need not be contiguous.)
+ * 40 MiB by default. Trial 18 capped it at 16 MiB while head 0 had no IOMMU
+ * and shared the 64 MiB CMA area with nvgpu, which was only enough up to
+ * 2560x1440 and faulted inside fbcon on a 3840x2160 monitor (tegra_fb_check_var
+ * skips the size check before lazy allocation). Behind the SMMU from trial 23,
+ * the buffer's pages need not be contiguous; 32 MiB holds one 32 bpp buffer up
+ * to 3840x2160 (31.64 MiB).
  */
 &{/host1x/dc@54200000} {
 	status = "okay";
@@ -355,7 +358,7 @@
 			<&{/pmc@7000e400/powergates/sor}>,
 			<&{/pmc@7000e400/powergates/sor}>;
 	power-domain-names = "disa", "sor", "dpaux";
-	nvidia,fbmem-size = <0x1000000>;
+	nvidia,fbmem-size = <0x2000000>;
 };
 
 /*
